@@ -1,0 +1,15 @@
+[package]
+name = "brok"
+version = "2.0.0"
+edition = "2024"
+
+[dependencies]
+env_logger = "0.11.11"
+jiff = "1.0.3"
+log = "0.4.34"
+reqwest = "0.13.5"
+serde = "1.0.229"
+serde_json = "1.0.154"
+serenity = "0.12"
+tokio = { version = "1.21.2", features = ["macros", "rt-multi-thread"] }
+toml = "1.2.3"
