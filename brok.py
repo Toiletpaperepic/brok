@@ -22,14 +22,14 @@ message_max_size = 2000
 
 def unload(model):
     if model.status["value"] == "loaded":
-        data = {
+        headers = {
             'Authorization': 'Bearer ' + openai_key, 
         }
         json = {
             'model': model.id
         }
             
-        r = requests.post(openai_host + "/models/unload", data=data, json=json)
+        r = requests.post(openai_host + "/models/unload", headers=headers, json=json)
         # websocket_log("``" + r.text + "``")
         r.raise_for_status()
         return "unloaded: ``" + model.id + "``"
