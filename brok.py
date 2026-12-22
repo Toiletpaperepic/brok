@@ -23,7 +23,7 @@ message_max_size = 2000
 def unload(model):
     if model.status["value"] == "loaded":
         data = {
-            # 'Authorization': 'Bearer ' + openai_key, 
+            'Authorization': 'Bearer ' + openai_key, 
         }
         json = {
             'model': model.id
@@ -151,7 +151,12 @@ client.model_set = "arzaan789/qwen2-0.5b-uncensored:Q8_0"
 #         websocket_log(f"``Unexpected {err=}, {type(err)=}``")
 
 async def embed_msg(interaction: discord.Interaction, description, colour: int | Colour | None = None):
-    await (interaction.edit_original_response if interaction.response.is_done() else interaction.response.send_message)(embed=Embed(title="Brok Response", description=description, colour=colour))
+    await (interaction.edit_original_response if interaction.response.is_done() else interaction.response.send_message)(
+        embed=Embed(
+            # title="Brok Response", 
+            description=description, 
+            colour=colour
+    ))
 
 @client.tree.command(name='eval', description="*Owner only command*", guild=MAIN_GUILD)
 @commands.is_owner()
