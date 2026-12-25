@@ -2,8 +2,9 @@ mod systemprompt;
 mod commands;
 mod openai;
 mod data;
+mod webhooklogger;
 
-use crate::{data::ClientHandlerConfig};
+use crate::{data::ClientHandlerConfig, webhooklogger::WebhookLogger};
 use serde_json::json;
 use serenity::{
     all::{
@@ -102,7 +103,11 @@ impl EventHandler for ClientHandler {
 async fn main() {
     let config: ClientHandlerConfig = toml::from_str(&fs::read_to_string("./config.toml").expect("couldn't read ./config.toml")).unwrap();
 
-    tracing_subscriber::fmt::init();
+    if let Some(s) = config.keys.discord_websocket {
+        WebhookLogger::new(s).register();
+    } else {
+        tracing_subscriber::fmt::init();
+    }
 
     // --------------poise framework setup--------------
 

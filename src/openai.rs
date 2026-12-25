@@ -12,7 +12,7 @@ pub(crate) struct OpenAIError {
 
 impl fmt::Display for OpenAIError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "statuscode=\"{}\",message=\"{}\",type=\"{}\"", self.statuscode, self.message, self.r#type)
+        write!(f, "{} ==> statuscode=\"{}\",type=\"{}\"", self.message, self.statuscode, self.r#type)
     }
 }
 
@@ -39,7 +39,7 @@ impl Api {
                 env!("CARGO_PKG_VERSION")
             )
         ).build().unwrap();
-        Api { host, client, key }
+        Self { host, client, key }
     }
 
     pub(crate) async fn chat_completions_create(&self, model: &str, messages: Value) -> Result<Value, ApiError> {
