@@ -2,7 +2,7 @@ use core::fmt;
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use log::*;
+use tracing::*;
 
 pub(crate) struct OpenAIError {
     statuscode: StatusCode,

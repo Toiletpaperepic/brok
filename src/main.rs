@@ -1,10 +1,9 @@
-mod openai;
-mod formater;
-mod reporter;
-mod commands;
 mod systemprompt;
+mod commands;
+mod openai;
 mod data;
 
+use crate::{data::ClientHandlerConfig};
 use serde_json::json;
 use serenity::{
     all::{
@@ -13,14 +12,15 @@ use serenity::{
         ContentSafeOptions, 
         OnlineStatus, 
         content_safe
-    }, async_trait, model::{
-        channel::Message, id::GuildId,
-    }, prelude::*
+    }, async_trait, model::
+        channel::Message
+    , prelude::*
 };
 use std::fs;
-use log::*;
+use tracing::*;
 
-use crate::data::ClientHandlerConfig;
+#[global_allocator]
+static ALLOC: jemallocator::Jemalloc = jemallocator::Jemalloc;
 
 struct ClientHandler;
 
@@ -83,8 +83,6 @@ impl EventHandler for ClientHandler {
             Ok(())
         }
 
-        
-
         if let Err(why) = infnhandle(&ctx, &msg).await  {
             let str = format!("Error sending message: {why:?}");
             error!("{str}");
@@ -103,7 +101,8 @@ impl EventHandler for ClientHandler {
 #[tokio::main]
 async fn main() {
     let config: ClientHandlerConfig = toml::from_str(&fs::read_to_string("./config.toml").expect("couldn't read ./config.toml")).unwrap();
-    formater::setup(config.keys.discord_websocket);
+
+    tracing_subscriber::fmt::init();
 
     // --------------poise framework setup--------------
 
@@ -114,8 +113,7 @@ async fn main() {
         })
         .setup(|ctx, _ready, framework| {
             Box::pin(async move {
-                // poise::builtins::register_globally(ctx, &framework.options().commands).await?;
-                poise::builtins::register_in_guild(ctx, &framework.options().commands, GuildId::new(1148094793914789978)).await?;
+                poise::builtins::register_globally(ctx, &framework.options().commands).await?;
                 Ok(crate::commands::Data {})
             })
         })

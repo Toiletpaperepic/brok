@@ -1,5 +1,6 @@
+use jemalloc_ctl::{stats, epoch};
 use crate::data;
-use log::*;
+use tracing::*;
 
 #[poise::command(slash_command, prefix_command)]
 pub(crate) async fn debug(
@@ -7,19 +8,24 @@ pub(crate) async fn debug(
 ) -> Result<(), crate::commands::Error> {
     info!("/debug ran.");
 
+    epoch::advance().unwrap();
+
     ctx.say(format!(    
         "env!(\"CARGO_PKG_VERSION\") = {}\n\
-        env!(\"CARGO_CFG_TARGET_ARCH\") = {}\n\
+        env!(\"TARGET_ARCH\") = {}\n\
         env!(\"GIT_HASH\") = {}\n\
-        systemprompt = {:?}",
+        systemprompt = {:?}\n\
+        {} bytes allocated/{} bytes resident",
         env!("CARGO_PKG_VERSION"),
-        env!("CARGO_CFG_TARGET_ARCH"),
+        env!("TARGET_ARCH"),
         env!("GIT_HASH"),
         {
             let data = ctx.serenity_context().data.read().await;
 
             data.get::<data::SystemPromptTemplate>().map_or(Err("data::SystemPromptTemplate is missing!"), |s| Ok(s.clone())).unwrap().unwrap_or("Missing...".to_string())
-        }
+        },
+        stats::allocated::read().unwrap(),
+        stats::resident::read().unwrap()
     )).await?;
     Ok(())
 }

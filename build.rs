@@ -8,5 +8,5 @@ fn main() {
     let git_hash = String::from_utf8(output.stdout).unwrap();
     println!("cargo:rustc-env=GIT_HASH={}", git_hash.trim());
 
-    println!("cargo:rustc-env=CARGO_CFG_TARGET_ARCH={}", std::env::var("CARGO_CFG_TARGET_ARCH").unwrap())
+    println!("cargo:rustc-env=TARGET_ARCH={}", std::env::var("CARGO_CFG_TARGET_ARCH").unwrap())
 }

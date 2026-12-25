@@ -1,4 +1,4 @@
-use log::*;
+use tracing::*;
 
 #[poise::command(slash_command, prefix_command)]
 pub(crate) async fn ping(
