@@ -1,11 +1,11 @@
 use env_logger::{Builder, Env};
 use jiff::ZonedDateTime;
 use std::io::Write;
-use log::Level;
+// use log::Level;
 
 use crate::reporter;
 
-pub(crate) fn setup(websocket_url: String) {
+pub(crate) fn setup(websocket_url: Option<String>) {
     let env = Env::default()
         .filter_or("RUST_LOG", "brok=trace,warn");
 
@@ -25,10 +25,11 @@ pub(crate) fn setup(websocket_url: String) {
 
                 let return_value = writeln!(buf, "{}", format!("{}{}", tag, record.args()));
 
-
-                reporter::send(websocket_url.clone(), record.args().to_string(), tag);
                 // if record.level() == Level::Error {
                 // }
+                if let Some(s) = &websocket_url {
+                    reporter::send(s.clone(), record.args().to_string(), tag);
+                }
                 
                 return_value
             }

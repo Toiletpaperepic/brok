@@ -1,10 +1,11 @@
 mod openai;
 mod formater;
 mod reporter;
+mod commands;
+mod systemprompt;
+mod data;
 
-use jiff::ZonedDateTime;
 use serde_json::json;
-use serde::Deserialize;
 use serenity::{
     all::{
         ActivityData, 
@@ -12,65 +13,21 @@ use serenity::{
         ContentSafeOptions, 
         OnlineStatus, 
         content_safe
-    }, 
-    async_trait,
-    model::{
-        channel::Message,
-    }, 
-    prelude::*
+    }, async_trait, model::{
+        channel::Message, id::GuildId,
+    }, prelude::*
 };
 use std::fs;
 use log::*;
 
-#[derive(Deserialize)]
-pub(crate) struct ClientHandlerConfigKeys {
-    // Needed services to use this program.
-    discord_websocket: String,
-    discord: String,
-    openai: Option<String>,
-}
+use crate::data::ClientHandlerConfig;
 
-#[derive(Deserialize)]
-pub(crate) struct ClientHandlerConfig {
-    openai_host: String,
-    bot_channel_id: u64,
-    system_file:Option<String>,
-    keys: ClientHandlerConfigKeys,
-}
-
-struct ClientHandler {
-    bot_channel_id: ChannelId,
-    system_prompt_template: Option<String>,
-    openai: openai::Api,
-}
-
-fn systemprompt(ctx: &Context, msg: &Message, template: Option<String>) -> Option<String> {
-    template.map(|v| {
-        let time = ZonedDateTime::now().strftime("%A, %B %d, %Y %I:%M:%S %p");
-
-        v.
-            replace("{TIME}", &time.to_string()).
-            replace("{BOT_NAME}", &ctx.cache.current_user().name).
-            replace("{AUTHOR}", &msg.author.name)
-    })
-}
-
-impl ClientHandler {
-    fn new(config: ClientHandlerConfig) -> ClientHandler {
-        let systemfile = config.system_file.clone().unwrap_or("system_prompt.txt".to_string());
-
-        ClientHandler { 
-            system_prompt_template: fs::read_to_string(&systemfile).map_or_else(|e| {warn!("couldn't find system file ({})!: {}.", systemfile, e); None}, Some),
-            openai: openai::Api::new(config.openai_host.clone(), config.keys.openai.clone()),
-            bot_channel_id: ChannelId::new(config.bot_channel_id),
-        }
-    }
-}
+struct ClientHandler;
 
 #[async_trait]
 impl EventHandler for ClientHandler {
     async fn ready(&self, ctx: Context, botinfo: serenity::all::Ready) {
-        info!("Logged into {}", botinfo.user.name);
+        info!("Logged into {}!", botinfo.user.name);
 
         let activity = ActivityData::playing(format!("I am {}.", botinfo.user.name));
         let status = OnlineStatus::Idle;
@@ -79,23 +36,36 @@ impl EventHandler for ClientHandler {
     }
 
     async fn message(&self, ctx: Context, msg: Message) {
-        async fn infnhandle(borrowedself: &ClientHandler, ctx: &Context, msg: &Message) -> Result<(), String> {
+        async fn infnhandle(ctx: &Context, msg: &Message) -> Result<(), String> {
+            let (bot_channel_id, system_prompt_template, openai) = {
+                let data = ctx.data.read().await;
+
+                (
+                    data.get::<data::BotChannelId>().map_or(Err("data::BotChannelId is missing!"), |s| Ok(s.clone()))?,
+                    data.get::<data::SystemPromptTemplate>().map_or(Err("data::SystemPromptTemplate is missing!"), |s| Ok(s.clone()))?,
+                    data.get::<data::Openai>().map_or(Err("data::Openai is missing!"), |s| Ok(s.clone()))?,
+                )
+            };
+
             if msg.author.bot || msg.content.is_empty() {
                 return Ok(());
             }
 
-            if msg.channel_id == borrowedself.bot_channel_id || msg.mentions_me(&ctx.http).await.unwrap_or(false) {
+            if msg.channel_id == bot_channel_id || msg.mentions_me(&ctx.http).await.unwrap_or(false) {
                 let messages = json!([
-                    {"role": "system", "content": systemprompt(&ctx, &msg, borrowedself.system_prompt_template.clone())},
+                    {"role": "system", "content": crate::systemprompt::systemprompt(&ctx, &msg, system_prompt_template.clone())},
                     {"role": "user", "content": msg.content_safe(&ctx.cache)},
                 ]);
 
                 let typing = msg.channel_id.start_typing(&ctx.http);
 
-                let response = borrowedself
-                    .openai
+                let response = openai
                     .chat_completions_create("unsloth/Llama-3.2-3B-Instruct-GGUF:Q4_0", messages).await
-                    .map_err(|e| format!("{e:?}"))?
+                    .map_err(|e| format!("{}", match e {
+                        openai::ApiError::RequestFailed(error) => error.without_url().to_string(),
+                        openai::ApiError::ParseError(error) => error.to_string(),
+                        openai::ApiError::OpenAIError(error) => error.to_string(),
+                    }))?
                     ["choices"]
                     [0]
                     ["message"]
@@ -113,7 +83,9 @@ impl EventHandler for ClientHandler {
             Ok(())
         }
 
-        if let Err(why) = infnhandle(self, &ctx, &msg).await  {
+        
+
+        if let Err(why) = infnhandle(&ctx, &msg).await  {
             let str = format!("Error sending message: {why:?}");
             error!("{str}");
 
@@ -131,17 +103,52 @@ impl EventHandler for ClientHandler {
 #[tokio::main]
 async fn main() {
     let config: ClientHandlerConfig = toml::from_str(&fs::read_to_string("./config.toml").expect("couldn't read ./config.toml")).unwrap();
-    formater::setup(config.keys.discord_websocket.clone());
+    formater::setup(config.keys.discord_websocket);
 
-    let token = config.keys.discord.clone();
-    let client_handler = ClientHandler::new(config);
+    // --------------poise framework setup--------------
+
+    let framework = poise::Framework::builder()
+        .options(poise::FrameworkOptions {
+            commands: commands::getcommands(),
+            ..Default::default()
+        })
+        .setup(|ctx, _ready, framework| {
+            Box::pin(async move {
+                // poise::builtins::register_globally(ctx, &framework.options().commands).await?;
+                poise::builtins::register_in_guild(ctx, &framework.options().commands, GuildId::new(1148094793914789978)).await?;
+                Ok(crate::commands::Data {})
+            })
+        })
+        .build();
+    
+    // --------------------------------------------------
 
     let intents = GatewayIntents::GUILD_MESSAGES
         | GatewayIntents::DIRECT_MESSAGES
         | GatewayIntents::MESSAGE_CONTENT;
 
     let mut client =
-        Client::builder(token, intents).event_handler(client_handler).await.expect("Failed while setting up the client");
+        Client::builder(config.keys.discord, intents)
+            .framework(framework)
+            .event_handler(ClientHandler).await.expect("Failed while setting up the client");
+
+    let systemprompt = {
+        let systemfile = config.system_file.unwrap_or("system_prompt.txt".to_string());
+        fs::read_to_string(&systemfile).map_or_else(|e| {warn!("couldn't find system file ({})!: {}.", systemfile, e); None}, Some)
+    };
+    
+    let openai_api = openai::Api::new(config.openai_host, config.keys.openai);
+
+    let bot_channel_id = ChannelId::new(config.bot_channel_id);
+    
+    // at the end of this scope, ``data`` will relock.
+    {
+        let mut data = client.data.write().await;
+
+        data.insert::<data::SystemPromptTemplate>(systemprompt);
+        data.insert::<data::Openai>(openai_api);
+        data.insert::<data::BotChannelId>(bot_channel_id);
+    }
 
     client.start().await.expect("Failed while starting up the client");
 }
