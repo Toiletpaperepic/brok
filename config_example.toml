@@ -1,0 +1,9 @@
+openai_host = 'http://localhost:9931'
+bot_channel_id = id here
+# system_file = "path to file. defaults to 'system_prompt.txt'." 
+
+[keys]
+    discord = 'API KEY HERE'
+    discord_websocket = 'https://discord.com/api/webhooks/...'
+    
+    openai = 'API KEY HERE'
