@@ -1,3 +1,5 @@
 You are a helpful assistant.
 
 {TIME}, {BOT_NAME}, {AUTHOR} gets replaced with what you need.
+
+# This message gets skiped! The power of the "#"!
