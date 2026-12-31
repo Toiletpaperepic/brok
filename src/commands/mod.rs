@@ -1,5 +1,6 @@
 mod ping;
 mod debug;
+mod listmodels;
 
 pub(crate) struct Data {} // User data, which is stored and accessible in all command invocations
 type Context<'a> = poise::Context<'a, crate::commands::Data, crate::commands::Error>;
@@ -9,5 +10,6 @@ pub(crate) fn getcommands() -> Vec<poise::Command<Data, Error>> {
     vec![
         ping::ping(),
         debug::debug(),
+        listmodels::listmodels(),
     ]
 }

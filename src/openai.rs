@@ -1,7 +1,7 @@
 use crate::llm_provider::{LLMProvider, LLMProviderError};
 use serde_json::{Value, json};
 use async_trait::async_trait;
-use reqwest::StatusCode;
+use reqwest::{RequestBuilder, StatusCode};
 use tracing::*;
 use core::fmt;
 
@@ -21,6 +21,32 @@ pub(crate) enum ApiError {
     RequestFailed(reqwest::Error),
     ParseError(serde_json::Error),
     OpenAIError(OpenAIError),
+}
+
+impl ApiError {
+    fn to_llm_provider_error(self) -> LLMProviderError {
+        match self {
+            ApiError::RequestFailed(mut error) => {
+                error = error.without_url();
+
+                if let Some(s) = error.status() {
+                    if s.is_client_error() {
+                        LLMProviderError::ClientAPIError(error.to_string())
+                    } else if s.is_server_error() {
+                        LLMProviderError::ServerAPIError(error.to_string())
+                    } else {
+                        assert!(s.is_informational() || s.is_redirection());
+                        LLMProviderError::UnknownAPIError
+                    }
+
+                } else {
+                    LLMProviderError::ClientAPIError(error.to_string())
+                }
+            },
+            ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
+            ApiError::OpenAIError(error) => LLMProviderError::ClientAPIError(error.to_string()),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -43,8 +69,8 @@ impl Api {
         Self { host, client, key }
     }
 
-    async fn create_request(client: &reqwest::Client, host: &String, key: &Option<String>, body: Option<Value>) -> Result<Value, ApiError> {
-        let mut request = client.post(host)
+    async fn create_request(rb: RequestBuilder, key: &Option<String>, body: Option<Value>) -> Result<Value, ApiError> {
+        let mut request = rb
             .bearer_auth(key.clone().unwrap_or("sk-no-key-required".to_string()));
 
         if let Some(s) = body {
@@ -85,11 +111,11 @@ impl Api {
 
         debug!("Sending request_body: {:?}", request_body);
 
-        Self::create_request(&self.client, &format!("{}/v1/chat/completions", self.host), &self.key, Some(request_body)).await
+        Self::create_request(self.client.post(format!("{}/v1/chat/completions", self.host)), &self.key, Some(request_body)).await
     }
 
     pub(crate) async fn models(&self) -> Result<Value, ApiError> {
-        Self::create_request(&self.client, &format!("{}/v1/models", self.host), &self.key, None).await
+        Self::create_request(self.client.get(format!("{}/v1/models", self.host)), &self.key, None).await
     }
 }
 
@@ -98,27 +124,7 @@ impl LLMProvider for Api {
     async fn chat(&self, model: String, messages: Value) -> Result<String, LLMProviderError> {
         Ok(self
             .chat_completions_create(&model, messages).await
-            .map_err(|e| match e {
-                ApiError::RequestFailed(mut error) => {
-                    error = error.without_url();
-
-                    if let Some(s) = error.status() {
-                        if s.is_client_error() {
-                            LLMProviderError::ClientAPIError(error.to_string())
-                        } else if s.is_server_error() {
-                            LLMProviderError::ServerAPIError(error.to_string())
-                        } else {
-                            assert!(s.is_informational() || s.is_redirection());
-                            LLMProviderError::UnknownAPIError
-                        }
-
-                    } else {
-                        LLMProviderError::ClientAPIError(error.to_string())
-                    }
-                },
-                ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-                ApiError::OpenAIError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-            })?
+            .map_err(|e| e.to_llm_provider_error())?
             ["choices"]
             [0]
             ["message"]
@@ -128,7 +134,18 @@ impl LLMProvider for Api {
     }
     
     async fn listmodels(&self) -> Result<Vec<String>, LLMProviderError> {
-        todo!();
-        self.listmodels().await; //...
+        self.models()
+            .await
+            .map_err(|e| e.to_llm_provider_error())?
+            ["data"]
+            .as_array()
+            .map_or(Err(LLMProviderError::ClientAPIError("Object.data is missing!".to_string())), |s| Ok(s))?
+            .iter()
+            .map(|v| 
+                v["id"]
+                    .as_str()
+                    .map_or(Err(LLMProviderError::ClientAPIError("Object.data[...].id is missing!".to_string())), |s| Ok(s.to_string()))
+            )
+            .collect()
     }
 }

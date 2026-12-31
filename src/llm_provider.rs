@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use core::fmt;
 
+#[derive(Debug)]
 pub(crate) enum LLMProviderError {
     ServerAPIError(String),
     ClientAPIError(String),
