@@ -1,6 +1,7 @@
 openai_host = 'http://localhost:9931'
 bot_channel_id = id here
-# system_file = "path to file. defaults to 'system_prompt.txt'." 
+default_model = 'unsloth/Qwen3.5 ...'
+# system_file = 'path to file. defaults to 'system_prompt.txt'.'
 
 [keys]
     discord = 'API KEY HERE'

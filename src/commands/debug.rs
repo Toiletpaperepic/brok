@@ -22,7 +22,7 @@ pub(crate) async fn debug(
         {
             let data = ctx.serenity_context().data.read().await;
 
-            data.get::<data::SystemPromptTemplate>().map_or(Err("data::SystemPromptTemplate is missing!"), |s| Ok(s.clone())).unwrap().unwrap_or("Missing...".to_string())
+            data.get::<data::SystemPromptTemplateKey>().map_or(Err("data::SystemPromptTemplate is missing!"), |s| Ok(s.clone())).unwrap().unwrap_or("Missing...".to_string())
         },
         stats::allocated::read().unwrap(),
         stats::resident::read().unwrap()

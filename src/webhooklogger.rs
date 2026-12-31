@@ -45,7 +45,7 @@ impl tracing::field::Visit for StringVisitor<'_> {
 }
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for WebhookLogger {
-    fn on_event(&self, event: &Event<'_>, ctx: tracing_subscriber::layer::Context<'_, S>) {
+    fn on_event(&self, event: &Event<'_>, _ctx: tracing_subscriber::layer::Context<'_, S>) {
         let mut message = String::new();
         event.record(&mut StringVisitor {
             string: &mut message,
