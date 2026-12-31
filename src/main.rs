@@ -14,7 +14,7 @@ use serenity::{
         ContentSafeOptions, 
         OnlineStatus, 
         content_safe
-    }, async_trait, model::{channel::Message, id::GuildId}, prelude::*
+    }, async_trait, model::channel::Message, prelude::*
 };
 use std::{fs, sync::Arc};
 use tracing::*;

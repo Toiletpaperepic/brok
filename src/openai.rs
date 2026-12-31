@@ -98,7 +98,7 @@ impl Api {
             }))
         }
 
-        debug!("{:?}", responsebody);
+        debug!("responsebody = {:?}", responsebody);
         
         Ok(responsebody)
     }
