@@ -5,13 +5,13 @@ use reqwest::StatusCode;
 use tracing::*;
 use core::fmt;
 
-struct LLAmaCPPError {
+struct LlamaCPPError {
     statuscode: StatusCode,
     message: String,
     r#type: String,
 }
 
-impl fmt::Display for LLAmaCPPError {
+impl fmt::Display for LlamaCPPError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{} ==> statuscode=\"{}\",type=\"{}\"", self.message, self.statuscode, self.r#type)
     }
@@ -20,7 +20,7 @@ impl fmt::Display for LLAmaCPPError {
 enum ApiError {
     RequestFailed(reqwest::Error),
     ParseError(serde_json::Error),
-    LLAmaCPPError(LLAmaCPPError),
+    LlamaCPPError(LlamaCPPError),
 }
 
 impl ApiError {
@@ -44,7 +44,7 @@ impl ApiError {
                 }
             },
             ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-            ApiError::LLAmaCPPError(error) => LLMProviderError::ServerAPIError(error.to_string()),
+            ApiError::LlamaCPPError(error) => LLMProviderError::ServerAPIError(error.to_string()),
         }
     }
 }
@@ -111,7 +111,7 @@ impl LLMProvider for Api {
             .map_err(ApiError::ParseError).map_err(|e| e.to_llm_provider_error())?;
 
         if statuscode.is_server_error() || statuscode.is_client_error() {
-            return Err(ApiError::LLAmaCPPError(LLAmaCPPError {
+            return Err(ApiError::LlamaCPPError(LlamaCPPError {
                 statuscode,
                 message: responsebody["error"]["message"].to_string(),
                 r#type: responsebody["error"]["type"].to_string(),
@@ -131,6 +131,6 @@ impl LLMProvider for Api {
     }
 
     fn providername(&self) -> &'static str {
-        "LLAmaCPP"
+        "llama.cpp"
     }
 }
