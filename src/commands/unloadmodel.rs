@@ -16,7 +16,7 @@ pub(crate) async fn unloadmodel(
         }
         .unloadmodels(model)
         .await
-        .map_or_else(|e| e.to_string().replace("==>", "\n-#"), |_| "OK".to_string())
+        .map_or_else(|e| {let msg = e.to_string(); error!("{}", e); msg.replace("==>", "\n-#")}, |_| "OK".to_string())
     ).await?;
     Ok(())
 }

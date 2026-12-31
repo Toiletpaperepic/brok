@@ -129,4 +129,8 @@ impl LLMProvider for Api {
             Err(llm_provider::LLMProviderError::ClientAPIError("Object.success is missing!".to_string()))
         }
     }
+
+    fn providername(&self) -> &'static str {
+        "LLAmaCPP"
+    }
 }

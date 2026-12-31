@@ -156,4 +156,8 @@ impl LLMProvider for Api {
     async fn unloadmodels(&self, _model: String) -> LLMProviderResult<()> {
         Err(LLMProviderError::CallNotSupported)
     }
+
+    fn providername(&self) -> &'static str {
+        "OpenAI (ChatGPT or another compatible endpoint)"
+    }
 }

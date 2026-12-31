@@ -1,6 +1,17 @@
+openai_host = 'https://api.openai.com/'
+default_model = '...'
+
+# or...
+
+openai_host = 'https://api.anthropic.com/'
+default_model = '...'
+
+# or...
+
 openai_host = 'http://localhost:9931'
-bot_channel = 'brok'
 default_model = 'unsloth/Qwen3.5 ...'
+
+bot_channel = 'brok'
 # system_file = 'path to file. defaults to 'system_prompt.txt'.'
 
 [keys]

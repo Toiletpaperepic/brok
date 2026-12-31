@@ -28,4 +28,5 @@ pub(crate) trait LLMProvider: Send + Sync {
     async fn chat(&self, model: String, messages: Value) -> LLMProviderResult<String>;
     async fn unloadmodels(&self, model: String) -> LLMProviderResult<()>;
     async fn listmodels(&self) -> LLMProviderResult<Vec<String>>;
+    fn providername(&self) -> &'static str;
 }
