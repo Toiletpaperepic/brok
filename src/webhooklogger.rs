@@ -60,7 +60,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for WebhookLogger {
             tracing::Level::INFO => "https://cdn.discordapp.com/embed/avatars/0.png",
         };
 
-        let level = level.as_str();
+        let username = format!("{} - {}", level.as_str(), event.metadata().target());
 
         let wsurl = self.websocket_url.clone();
 
@@ -72,7 +72,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for WebhookLogger {
                 .await
                 .expect("Webhook Failed!");
 
-            let builder = ExecuteWebhook::new().content(message).username(level).avatar_url(icon);
+            let builder = ExecuteWebhook::new().content(message).username(username).avatar_url(icon);
             webhook.execute(&http, false, builder).await.expect("Could not execute webhook.");
         });
     }
