@@ -1,4 +1,4 @@
-use crate::llm_provider::{LLMProvider, LLMProviderError};
+use crate::llm_provider::{LLMProvider, LLMProviderError, LLMProviderResult};
 use serde_json::{Value, json};
 use async_trait::async_trait;
 use reqwest::{RequestBuilder, StatusCode};
@@ -44,7 +44,7 @@ impl ApiError {
                 }
             },
             ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-            ApiError::OpenAIError(error) => LLMProviderError::ClientAPIError(error.to_string()),
+            ApiError::OpenAIError(error) => LLMProviderError::ServerAPIError(error.to_string()),
         }
     }
 }
@@ -66,6 +66,10 @@ impl Api {
                 env!("CARGO_PKG_VERSION")
             )
         ).build().unwrap();
+        Self { host, client, key }
+    }
+
+    pub(crate) fn new_with_custom_client(host: String, key: Option<String>, client: reqwest::Client) -> Api {
         Self { host, client, key }
     }
 
@@ -121,7 +125,7 @@ impl Api {
 
 #[async_trait]
 impl LLMProvider for Api {
-    async fn chat(&self, model: String, messages: Value) -> Result<String, LLMProviderError> {
+    async fn chat(&self, model: String, messages: Value) -> LLMProviderResult<String> {
         Ok(self
             .chat_completions_create(&model, messages).await
             .map_err(|e| e.to_llm_provider_error())?
@@ -133,7 +137,7 @@ impl LLMProvider for Api {
             .map_or(Err(LLMProviderError::ClientAPIError("response.choices.[0].message.content is empty!".to_string())), |s| Ok(s.to_string()))?)
     }
     
-    async fn listmodels(&self) -> Result<Vec<String>, LLMProviderError> {
+    async fn listmodels(&self) -> LLMProviderResult<Vec<String>> {
         self.models()
             .await
             .map_err(|e| e.to_llm_provider_error())?
@@ -147,5 +151,9 @@ impl LLMProvider for Api {
                     .map_or(Err(LLMProviderError::ClientAPIError("Object.data[...].id is missing!".to_string())), |s| Ok(s.to_string()))
             )
             .collect()
+    }
+
+    async fn unloadmodels(&self, _model: String) -> LLMProviderResult<()> {
+        Err(LLMProviderError::CallNotSupported)
     }
 }

@@ -125,7 +125,8 @@ async fn main() {
             .framework(framework)
             .event_handler(ClientHandler).await.expect("Failed while setting up the client");
     
-    let openai_api = openai::Api::new(config.openai_host, config.keys.openai);
+    // let openai_api = openai::Api::new(config.openai_host, config.keys.openai);
+    let llama_cpp = llama_cpp::Api::new(config.openai_host, config.keys.openai);
 
     let datakey = data::Data { 
         bot_channel: config.bot_channel, 
@@ -141,7 +142,7 @@ async fn main() {
         let mut data = client.data.write().await;
 
         data.insert::<data::DataKey>(datakey);
-        data.insert::<data::LLMProviderkey>(Arc::new(openai_api));
+        data.insert::<data::LLMProviderkey>(Arc::new(llama_cpp));
     }
 
     client.start().await.expect("Failed while starting up the client");
