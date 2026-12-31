@@ -4,6 +4,7 @@ mod commands;
 mod openai;
 mod data;
 mod llm_provider;
+mod llama_cpp;
 
 use crate::{data::Config, webhooklogger::WebhookLogger};
 use serde_json::json;
