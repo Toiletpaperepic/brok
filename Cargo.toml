@@ -1,19 +1,19 @@
 [package]
 name = "brok"
-version = "2.0.0"
+version = "1.0.0"
 edition = "2024"
 
 [dependencies]
 async-trait = "0.1.95"
 jemalloc-ctl = "0.5.4"
 jemallocator = "0.5.4"
-jiff = "1.0.3"
+jiff = "1.1.1"
 poise = "0.7.1"
-reqwest = "0.13.5"
-serde = "1.0.229"
-serde_json = "1.0.154"
+reqwest = "0.13.6"
+serde = "1.0.230"
+serde_json = "1.0.158"
 serenity = { version = "0.12", features = ["cache"] }
-tokio = { version = "1.21.2", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1.55.1", features = ["macros", "rt-multi-thread"] }
 toml = "1.2.3"
 tracing = "0.1.45"
 tracing-subscriber = "0.3.24"
