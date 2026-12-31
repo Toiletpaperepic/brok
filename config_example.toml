@@ -1,14 +1,17 @@
 openai_host = 'https://api.openai.com/'
+llm_provider = "OpenAI"
 default_model = '...'
 
 # or...
 
 openai_host = 'https://api.anthropic.com/'
+llm_provider = "OpenAI"
 default_model = '...'
 
 # or...
 
 openai_host = 'http://localhost:9931'
+llm_provider = "Llamacpp"
 default_model = 'unsloth/Qwen3.5 ...'
 
 bot_channel = 'brok'

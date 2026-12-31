@@ -8,13 +8,20 @@ pub(crate) struct ConfigKeys {
     // Needed services to use this program.
     pub(crate) discord_websocket: Option<String>,
     pub(crate) discord: String,
-    pub(crate) openai: Option<String>,
+    pub(crate) llm_provider_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(crate) enum LLMProvider {
+    OpenAI,
+    Llamacpp,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct Config {
     pub(crate) default_model: String,
-    pub(crate) openai_host: String,
+    pub(crate) llm_provider_host: String,
+    pub(crate) llm_provider: LLMProvider,
     pub(crate) bot_channel: String,
     pub(crate) system_file: Option<String>,
     pub(crate) keys: ConfigKeys,

@@ -125,8 +125,10 @@ async fn main() {
             .framework(framework)
             .event_handler(ClientHandler).await.expect("Failed while setting up the client");
     
-    // let openai_api = openai::Api::new(config.openai_host, config.keys.openai);
-    let llama_cpp = llama_cpp::Api::new(config.openai_host, config.keys.openai);
+    let llmprovider: Arc<dyn llm_provider::LLMProvider + Send + Sync> = match config.llm_provider {
+        data::LLMProvider::OpenAI => Arc::new(openai::Api::new(config.llm_provider_host, config.keys.llm_provider_key)),
+        data::LLMProvider::Llamacpp => Arc::new(llama_cpp::Api::new(config.llm_provider_host, config.keys.llm_provider_key)), 
+    };
 
     let datakey = data::Data { 
         bot_channel: config.bot_channel, 
@@ -142,7 +144,7 @@ async fn main() {
         let mut data = client.data.write().await;
 
         data.insert::<data::DataKey>(datakey);
-        data.insert::<data::LLMProviderkey>(Arc::new(llama_cpp));
+        data.insert::<data::LLMProviderkey>(llmprovider);
     }
 
     client.start().await.expect("Failed while starting up the client");
