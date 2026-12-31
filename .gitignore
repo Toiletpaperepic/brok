@@ -1,2 +1,3 @@
-brok-env
-.env
+target
+config.toml
+system_prompt.txt
