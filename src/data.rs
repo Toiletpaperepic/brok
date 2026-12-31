@@ -1,6 +1,7 @@
+use serenity::all::prelude::TypeMapKey;
 use serde::Deserialize;
-use serenity::{all::prelude::TypeMapKey, model::id::ChannelId};
-use crate::openai::Api;
+use std::sync::Arc;
+use crate::llm_provider;
 
 #[derive(Deserialize)]
 pub(crate) struct ConfigKeys {
@@ -32,14 +33,7 @@ impl TypeMapKey for DataKey {
     type Value = Data;
 }
 
-pub(crate) struct SystemPromptTemplateKey;
-
-impl TypeMapKey for SystemPromptTemplateKey {
-    type Value = Option<String>;
-}
-
-pub(crate) struct Openai;
-
-impl TypeMapKey for Openai {
-    type Value = Api;
+pub(crate) struct LLMProviderkey;
+impl TypeMapKey for LLMProviderkey {
+    type Value = Arc<dyn llm_provider::LLMProvider + Send + Sync>;
 }

@@ -1,8 +1,9 @@
-use core::fmt;
-
-use reqwest::StatusCode;
+use crate::llm_provider::{LLMProvider, LLMProviderError};
 use serde_json::{Value, json};
+use async_trait::async_trait;
+use reqwest::StatusCode;
 use tracing::*;
+use core::fmt;
 
 pub(crate) struct OpenAIError {
     statuscode: StatusCode,
@@ -42,25 +43,23 @@ impl Api {
         Self { host, client, key }
     }
 
-    pub(crate) async fn chat_completions_create(&self, model: &str, messages: Value) -> Result<Value, ApiError> {
-        let requestbody = json!({
-            "model": model,
-            "messages": messages,
-        });
+    async fn create_request(client: &reqwest::Client, host: &String, key: &Option<String>, body: Option<Value>) -> Result<Value, ApiError> {
+        let mut request = client.post(host)
+            .bearer_auth(key.clone().unwrap_or("sk-no-key-required".to_string()));
 
-        debug!("Sending requestbody: {:?}", requestbody);
+        if let Some(s) = body {
+            request = request.body(s.to_string());
+        }
 
-        let request = self.client.post(format!("{}/v1/chat/completions", self.host))
-            .bearer_auth(self.key.clone().unwrap_or("no-key".to_string()))
-            .body(requestbody.to_string())
+        let response = request
             .send()
             .await
             .map_err(ApiError::RequestFailed)?;
 
-        let statuscode = request.status();
+        let statuscode = response.status();
 
         let responsebody: Value = serde_json::from_str(
-                &request.text()
+                &response.text()
                 .await.map_err(ApiError::RequestFailed)?
             )
             .map_err(ApiError::ParseError)?;
@@ -76,5 +75,60 @@ impl Api {
         debug!("{:?}", responsebody);
         
         Ok(responsebody)
-    } 
+    }
+
+    pub(crate) async fn chat_completions_create(&self, model: &str, messages: Value) -> Result<Value, ApiError> {
+        let request_body = json!({
+            "model": model,
+            "messages": messages,
+        });
+
+        debug!("Sending request_body: {:?}", request_body);
+
+        Self::create_request(&self.client, &format!("{}/v1/chat/completions", self.host), &self.key, Some(request_body)).await
+    }
+
+    pub(crate) async fn models(&self) -> Result<Value, ApiError> {
+        Self::create_request(&self.client, &format!("{}/v1/models", self.host), &self.key, None).await
+    }
+}
+
+#[async_trait]
+impl LLMProvider for Api {
+    async fn chat(&self, model: String, messages: Value) -> Result<String, LLMProviderError> {
+        Ok(self
+            .chat_completions_create(&model, messages).await
+            .map_err(|e| match e {
+                ApiError::RequestFailed(mut error) => {
+                    error = error.without_url();
+
+                    if let Some(s) = error.status() {
+                        if s.is_client_error() {
+                            LLMProviderError::ClientAPIError(error.to_string())
+                        } else if s.is_server_error() {
+                            LLMProviderError::ServerAPIError(error.to_string())
+                        } else {
+                            assert!(s.is_informational() || s.is_redirection());
+                            LLMProviderError::UnknownAPIError
+                        }
+
+                    } else {
+                        LLMProviderError::ClientAPIError(error.to_string())
+                    }
+                },
+                ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
+                ApiError::OpenAIError(error) => LLMProviderError::ClientAPIError(error.to_string()),
+            })?
+            ["choices"]
+            [0]
+            ["message"]
+            ["content"]
+            .as_str()
+            .map_or(Err(LLMProviderError::ClientAPIError("response.choices.[0].message.content is empty!".to_string())), |s| Ok(s.to_string()))?)
+    }
+    
+    async fn listmodels(&self) -> Result<Vec<String>, LLMProviderError> {
+        todo!();
+        self.listmodels().await; //...
+    }
 }

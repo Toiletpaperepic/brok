@@ -1,8 +1,9 @@
+mod webhooklogger;
 mod systemprompt;
 mod commands;
 mod openai;
 mod data;
-mod webhooklogger;
+mod llm_provider;
 
 use crate::{data::Config, webhooklogger::WebhookLogger};
 use serde_json::json;
@@ -16,7 +17,7 @@ use serenity::{
         channel::Message
     , prelude::*
 };
-use std::fs;
+use std::{fs, sync::Arc};
 use tracing::*;
 
 #[global_allocator]
@@ -37,12 +38,12 @@ impl EventHandler for ClientHandler {
 
     async fn message(&self, ctx: Context, msg: Message) {
         async fn infnhandle(ctx: &Context, msg: &Message) -> Result<(), String> {
-            let (data, openai) = {
+            let (data, llmprovider) = {
                 let data = ctx.data.read().await;
 
                 (
                     data.get::<data::DataKey>().map_or(Err("data::Datakey is missing!"), |s| Ok(s.clone()))?,
-                    data.get::<data::Openai>().map_or(Err("data::Openai is missing!"), |s| Ok(s.clone()))?,
+                    data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s.clone()))?,
                 )
             };
 
@@ -51,6 +52,7 @@ impl EventHandler for ClientHandler {
             }
 
             if msg.channel_id.name(&ctx.http).await.map(|s| s == data.bot_channel).unwrap_or(false) || msg.mentions_me(&ctx.http).await.unwrap_or(false) {
+                
                 let messages = json!([
                     {"role": "system", "content": crate::systemprompt::systemprompt(&ctx, &msg, data.system_prompt_template.clone())},
                     {"role": "user", "content": msg.content_safe(&ctx.cache)},
@@ -58,40 +60,31 @@ impl EventHandler for ClientHandler {
 
                 let typing = msg.channel_id.start_typing(&ctx.http);
 
-                let response = openai
-                    .chat_completions_create(&data.default_model, messages).await
-                    .map_err(|e| format!("{}", match e {
-                        openai::ApiError::RequestFailed(error) => error.without_url().to_string(),
-                        openai::ApiError::ParseError(error) => error.to_string(),
-                        openai::ApiError::OpenAIError(error) => error.to_string(),
-                    }))?
-                    ["choices"]
-                    [0]
-                    ["message"]
-                    ["content"]
-                    .as_str()
-                    .map_or(Err("response.choices.[0].message.content is empty!"), |s| Ok(s.to_string()))?;
+                let response = llmprovider
+                    .chat(data.default_model, messages)
+                    .await
+                    .map_err(|e| e.to_string())?;
 
                 typing.stop();
 
                 let response_safe = content_safe(&ctx.cache, response, &ContentSafeOptions::default(), &[]);
 
-                msg.channel_id.say(&ctx.http, response_safe).await.map_err(|e| format!("Error sending message: {e:?}"))?;
+                msg.channel_id.say(&ctx.http, response_safe).await.map_err(|e| e.to_string())?;
             }
 
             Ok(())
         }
 
         if let Err(why) = infnhandle(&ctx, &msg).await  {
-            let str = format!("Error sending message: {why:?}");
+            let str = format!("Error sending message: {}", why);
             error!("{str}");
 
             if let Err(why) = msg.react(&ctx.http, '🚩').await  {
-                error!("Error sending reaction: {why:?}");
+                error!("Error sending reaction: {}", why);
             }
 
             // if let Err(why) = msg.channel_id.say(&ctx.http, str).await  {
-            //     error!("Error sending message: {why:?}");
+            //     error!("Error sending message: {}", why);
             // }
         }
     }
@@ -149,7 +142,7 @@ async fn main() {
         let mut data = client.data.write().await;
 
         data.insert::<data::DataKey>(datakey);
-        data.insert::<data::Openai>(openai_api);
+        data.insert::<data::LLMProviderkey>(Arc::new(openai_api));
     }
 
     client.start().await.expect("Failed while starting up the client");
