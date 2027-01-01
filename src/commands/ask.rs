@@ -1,24 +1,37 @@
-use poise::CreateReply;
 use serenity::utils::{ContentSafeOptions, content_safe};
 use std::option::Option;
+use poise::CreateReply;
 use serde_json::json;
+use tracing::error;
 use crate::data;
 
 async fn autocomplete_model(
     ctx: crate::commands::Context<'_>,
     partial: &str,
 ) -> serenity::builder::CreateAutocompleteResponse {
-    let models = {
+    async fn inner(ctx: &crate::commands::Context<'_>) -> Result<Vec<String>, crate::commands::Error> {
         let data = ctx.serenity_context().data.read().await;
 
-        data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s)).unwrap().listmodels().await.unwrap()
+        Ok(data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s))?.listmodels().await.map_err(Box::new)?)
+    }
+
+    let models = inner(&ctx).await;
+
+    let choices = match models {
+        Ok(s) => {
+            s
+                .into_iter()
+                .filter(move |name| name.starts_with(partial))
+                .map(serenity::builder::AutocompleteChoice::from)
+                .collect()
+        },
+        Err(e) => {
+            error!("An error has occured: {}", e);
+            Vec::new()
+        },
     };
 
-    let choices = models
-        .into_iter()
-        .filter(move |name| name.starts_with(partial))
-        .map(serenity::builder::AutocompleteChoice::from)
-        .collect();
+    
 
     serenity::builder::CreateAutocompleteResponse::new().set_choices(choices)
 }
@@ -51,7 +64,7 @@ pub async fn ask(
 
     let reply = ctx.say("⚙️ Please wait...").await?;
 
-    let response = llmprovider.chat(model.unwrap_or(data.default_model), messages).await.unwrap();
+    let response = llmprovider.chat(model.unwrap_or(data.default_model), messages).await?;
 
     reply.edit(ctx, CreateReply::new().content(response)).await?;
 

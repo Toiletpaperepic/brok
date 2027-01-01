@@ -1,10 +1,12 @@
 use crate::llm_provider::{LLMProvider, LLMProviderError, LLMProviderResult};
+use reqwest::{RequestBuilder, StatusCode};
 use serde_json::{Value, json};
 use async_trait::async_trait;
-use reqwest::{RequestBuilder, StatusCode};
+use std::error::Error;
 use tracing::*;
 use core::fmt;
 
+#[derive(Debug)]
 pub(crate) struct OpenAIError {
     statuscode: StatusCode,
     message: String,
@@ -17,7 +19,8 @@ impl fmt::Display for OpenAIError {
     }
 }
 
-// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
+impl Error for OpenAIError {}
+
 pub(crate) enum ApiError {
     RequestFailed(reqwest::Error),
     ParseError(serde_json::Error),
@@ -32,20 +35,20 @@ impl ApiError {
 
                 if let Some(s) = error.status() {
                     if s.is_client_error() {
-                        LLMProviderError::ClientAPIError(error.to_string())
+                        LLMProviderError::ClientAPIError(Box::new(error))
                     } else if s.is_server_error() {
-                        LLMProviderError::ServerAPIError(error.to_string())
+                        LLMProviderError::ServerAPIError(Box::new(error))
                     } else {
                         assert!(s.is_informational() || s.is_redirection());
                         LLMProviderError::UnknownAPIError
                     }
 
                 } else {
-                    LLMProviderError::ClientAPIError(error.to_string())
+                    LLMProviderError::ClientAPIError(Box::new(error))
                 }
             },
-            ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-            ApiError::OpenAIError(error) => LLMProviderError::ServerAPIError(error.to_string()),
+            ApiError::ParseError(error) => LLMProviderError::ClientAPIError(Box::new(error)),
+            ApiError::OpenAIError(error) => LLMProviderError::ServerAPIError(Box::new(error)),
         }
     }
 }
@@ -58,7 +61,7 @@ pub(crate) struct Api {
 }
 
 impl Api {
-    pub(crate) fn new(host: String, key: Option<String>) -> Api {
+    pub(crate) fn new(host: String, key: Option<String>) -> Result<Api, Box<dyn Error + Send + Sync>> {
         info!("Initialising Http client");
         let client = reqwest::Client::builder().user_agent(
             concat!(
@@ -66,8 +69,13 @@ impl Api {
                 "/",
                 env!("CARGO_PKG_VERSION")
             )
-        ).build().unwrap();
-        Self { host, client, key }
+        ).build()?;
+
+        Ok(Self { 
+            host,
+            client,
+            key
+        })
     }
 
     pub(crate) fn new_with_custom_client(host: String, key: Option<String>, client: reqwest::Client) -> Api {
@@ -135,7 +143,7 @@ impl LLMProvider for Api {
             ["message"]
             ["content"]
             .as_str()
-            .map_or(Err(LLMProviderError::ClientAPIError("response.choices.[0].message.content is empty!".to_string())), |s| Ok(s.to_string()))?)
+            .map_or(Err(LLMProviderError::ClientAPIError(Box::<dyn Error + Send + Sync>::from("response.choices.[0].message.content is empty!"))), |s| Ok(s.to_string()))?)
     }
     
     async fn listmodels(&self) -> LLMProviderResult<Vec<String>> {
@@ -144,12 +152,12 @@ impl LLMProvider for Api {
             .map_err(|e| e.to_llm_provider_error())?
             ["data"]
             .as_array()
-            .map_or(Err(LLMProviderError::ClientAPIError("Object.data is missing!".to_string())), |s| Ok(s))?
+            .map_or(Err(LLMProviderError::ClientAPIError(Box::<dyn Error + Send + Sync>::from("Object.data is missing!"))), |s| Ok(s))?
             .iter()
             .map(|v| 
                 v["id"]
                     .as_str()
-                    .map_or(Err(LLMProviderError::ClientAPIError("Object.data[...].id is missing!".to_string())), |s| Ok(s.to_string()))
+                    .map_or(Err(LLMProviderError::ClientAPIError(Box::<dyn Error + Send + Sync>::from("Object.data[...].id is missing!"))), |s| Ok(s.to_string()))
             )
             .collect()
     }

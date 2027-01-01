@@ -12,11 +12,10 @@ pub(crate) async fn listmodels(
         {
             let data = ctx.serenity_context().data.read().await;
 
-            data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s.clone())).unwrap()
+            data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s.clone()))?
         }
         .listmodels()
-        .await
-        .unwrap()
+        .await?
         .iter()
         .map(|v| format!(r"``{}``", v))
         .collect::<Vec<_>>()

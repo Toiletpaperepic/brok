@@ -1,10 +1,10 @@
 mod webhooklogger;
 mod systemprompt;
+mod llm_provider;
+mod llama_cpp;
 mod commands;
 mod openai;
 mod data;
-mod llm_provider;
-mod llama_cpp;
 
 use crate::{data::Config, webhooklogger::WebhookLogger};
 use serde_json::json;
@@ -100,8 +100,8 @@ async fn main() {
     }
 
     let llmprovider: Arc<dyn llm_provider::LLMProvider + Send + Sync> = match config.llm_provider {
-        data::LLMProvider::OpenAI => Arc::new(openai::Api::new(config.llm_provider_host, config.keys.llm_provider_key)),
-        data::LLMProvider::Llamacpp => Arc::new(llama_cpp::Api::new(config.llm_provider_host, config.keys.llm_provider_key)), 
+        data::LLMProvider::OpenAI => Arc::new(openai::Api::new(config.llm_provider_host, config.keys.llm_provider_key).unwrap()),
+        data::LLMProvider::Llamacpp => Arc::new(llama_cpp::Api::new(config.llm_provider_host, config.keys.llm_provider_key).unwrap()), 
     };
 
     // --------------poise framework setup--------------

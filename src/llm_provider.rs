@@ -1,12 +1,12 @@
 use async_trait::async_trait;
 use serde_json::Value;
 use core::fmt;
+use std::error::Error;
 
-// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
 #[derive(Debug)]
 pub(crate) enum LLMProviderError {
-    ServerAPIError(String),
-    ClientAPIError(String),
+    ServerAPIError(Box<dyn Error + Send + Sync>),
+    ClientAPIError(Box<dyn Error + Send + Sync>),
     CallNotSupported,
     UnknownAPIError,
 }
@@ -23,6 +23,8 @@ impl fmt::Display for LLMProviderError {
         }
     }
 }
+
+impl Error for LLMProviderError {}
 
 #[async_trait]
 pub(crate) trait LLMProvider: Send + Sync {

@@ -2,10 +2,11 @@ use crate::{llm_provider::{self, LLMProvider, LLMProviderResult, LLMProviderErro
 use async_trait::async_trait;
 use serde_json::{Value, json};
 use reqwest::StatusCode;
+use std::error::Error;
 use tracing::*;
 use core::fmt;
 
-// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
+#[derive(Debug)]
 struct LlamaCPPError {
     statuscode: StatusCode,
     message: String,
@@ -18,6 +19,8 @@ impl fmt::Display for LlamaCPPError {
     }
 }
 
+impl Error for LlamaCPPError {}
+
 enum ApiError {
     RequestFailed(reqwest::Error),
     ParseError(serde_json::Error),
@@ -25,31 +28,30 @@ enum ApiError {
 }
 
 impl ApiError {
-    pub(crate) fn to_llm_provider_error(self) -> LLMProviderError {
+    fn to_llm_provider_error(self) -> LLMProviderError {
         match self {
             ApiError::RequestFailed(mut error) => {
                 error = error.without_url();
 
                 if let Some(s) = error.status() {
                     if s.is_client_error() {
-                        LLMProviderError::ClientAPIError(error.to_string())
+                        LLMProviderError::ClientAPIError(Box::new(error))
                     } else if s.is_server_error() {
-                        LLMProviderError::ServerAPIError(error.to_string())
+                        LLMProviderError::ServerAPIError(Box::new(error))
                     } else {
                         assert!(s.is_informational() || s.is_redirection());
                         LLMProviderError::UnknownAPIError
                     }
 
                 } else {
-                    LLMProviderError::ClientAPIError(error.to_string())
+                    LLMProviderError::ClientAPIError(Box::new(error))
                 }
             },
-            ApiError::ParseError(error) => LLMProviderError::ClientAPIError(error.to_string()),
-            ApiError::LlamaCPPError(error) => LLMProviderError::ServerAPIError(error.to_string()),
+            ApiError::ParseError(error) => LLMProviderError::ClientAPIError(Box::new(error)),
+            ApiError::LlamaCPPError(error) => LLMProviderError::ServerAPIError(Box::new(error)),
         }
     }
 }
-
 
 #[derive(Clone)]
 pub(crate) struct Api {
@@ -61,7 +63,7 @@ pub(crate) struct Api {
 
 /// a wrapper for openai::Api but adds LLMProvider.unloadmodels for llama.cpp
 impl Api {
-    pub(crate) fn new(host: String, key: Option<String>) -> Api {
+    pub(crate) fn new(host: String, key: Option<String>) -> Result<Api, Box<dyn Error + Send + Sync>> {
         info!("Initialising Http client");
         let client = reqwest::Client::builder().user_agent(
             concat!(
@@ -69,13 +71,14 @@ impl Api {
                 "/",
                 env!("CARGO_PKG_VERSION")
             )
-        ).build().unwrap();
-        Api { 
+        ).build()?;
+        
+        Ok(Api { 
             openai: openai::Api::new_with_custom_client(host.clone(), key.clone(), client.clone() /* client is just a Arc<_> anyways */), 
             host,
             key,
             client
-        }
+        })
     }
 }
 
@@ -123,11 +126,11 @@ impl LLMProvider for Api {
             if s {
                 Ok(())
             } else {
-                Err(llm_provider::LLMProviderError::ClientAPIError("Object.success is missing!".to_string()))
+                Err(llm_provider::LLMProviderError::ClientAPIError(Box::<dyn Error + Send + Sync>::from("Object.success is missing!")))
             }
             
         } else {
-            Err(llm_provider::LLMProviderError::ClientAPIError("Object.success is missing!".to_string()))
+            Err(llm_provider::LLMProviderError::ClientAPIError(Box::<dyn Error + Send + Sync>::from("Object.success is missing!")))
         }
     }
 

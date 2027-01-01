@@ -12,7 +12,7 @@ pub(crate) async fn unloadmodel(
         {
             let data = ctx.serenity_context().data.read().await;
 
-            data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s.clone())).unwrap()
+            data.get::<data::LLMProviderkey>().map_or(Err("data::LLMProviderkey is missing!"), |s| Ok(s.clone()))?
         }
         .unloadmodels(model)
         .await
