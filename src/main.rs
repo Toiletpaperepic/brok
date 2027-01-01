@@ -106,9 +106,8 @@ async fn main() {
             commands: commands::getcommands(),
             ..Default::default()
         })
-        .setup(|ctx, _ready, framework| {
+        .setup(|ctx, _ready, _framework| {
             Box::pin(async move {
-                poise::builtins::register_globally(ctx, &framework.options().commands).await?;
                 Ok(crate::commands::Data {})
             })
         })
