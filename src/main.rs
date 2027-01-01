@@ -16,7 +16,7 @@ use serenity::{
         content_safe
     }, async_trait, model::channel::Message, prelude::*
 };
-use std::{fs, sync::Arc};
+use std::{error::Error, fs, sync::Arc};
 use tracing::*;
 
 #[global_allocator]
@@ -36,7 +36,7 @@ impl EventHandler for ClientHandler {
     }
 
     async fn message(&self, ctx: Context, msg: Message) {
-        async fn inner(ctx: &Context, msg: &Message) -> Result<(), String> {
+        async fn inner(ctx: &Context, msg: &Message) -> Result<(), Box<dyn Error + Send + Sync>> {
             let (data, llmprovider) = {
                 let data = ctx.data.read().await;
 
@@ -51,16 +51,29 @@ impl EventHandler for ClientHandler {
             }
 
             if msg.channel_id.name(&ctx.http).await.map(|s| s == data.bot_channel).unwrap_or(false) || msg.mentions_me(&ctx.http).await.unwrap_or(false) {
-                
-                let messages = json!([
-                    {"role": "system", "content": crate::systemprompt::systemprompt(&ctx.cache.current_user().name, &msg.author.name, data.system_prompt_template.clone())},
-                    {"role": "user", "content": msg.content_safe(&ctx.cache)},
+                let reply = if let Some(s) = &msg.referenced_message {
+                    if s.author == ctx.http.get_current_user().await?.into() {
+                        Some(json!(
+                            {"role": "assistant", "content": s.content}
+                        ))
+                    } 
+                    else {None}
+                } else {None};
+
+                let mut messages = Vec::from([    
+                    json!({"role": "system", "content": crate::systemprompt::systemprompt(&ctx.cache.current_user().name, &msg.author.name, data.system_prompt_template.clone())}),
                 ]);
+                
+                if let Some(s) = reply {
+                    messages.push(s);
+                }
+
+                messages.push(json!({"role": "user", "content": msg.content_safe(&ctx.cache)}));
 
                 let typing = msg.channel_id.start_typing(&ctx.http);
 
                 let response = llmprovider
-                    .chat(data.default_model, messages)
+                    .chat(data.default_model, json!(messages))
                     .await
                     .map_err(|e| e.to_string())?;
 
