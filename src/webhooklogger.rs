@@ -72,7 +72,7 @@ impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for WebhookLogger {
                 .await
                 .expect("Webhook Failed!");
 
-            let builder = ExecuteWebhook::new().content(message).username(username).avatar_url(icon);
+            let builder = ExecuteWebhook::new().content(if message.len() >= 2000 {message.split_at(2000).0} else {&message}).username(username).avatar_url(icon);
             webhook.execute(&http, false, builder).await.expect("Could not execute webhook.");
         });
     }

@@ -36,7 +36,7 @@ impl EventHandler for ClientHandler {
     }
 
     async fn message(&self, ctx: Context, msg: Message) {
-        async fn infnhandle(ctx: &Context, msg: &Message) -> Result<(), String> {
+        async fn inner(ctx: &Context, msg: &Message) -> Result<(), String> {
             let (data, llmprovider) = {
                 let data = ctx.data.read().await;
 
@@ -53,7 +53,7 @@ impl EventHandler for ClientHandler {
             if msg.channel_id.name(&ctx.http).await.map(|s| s == data.bot_channel).unwrap_or(false) || msg.mentions_me(&ctx.http).await.unwrap_or(false) {
                 
                 let messages = json!([
-                    {"role": "system", "content": crate::systemprompt::systemprompt(&ctx, &msg, data.system_prompt_template.clone())},
+                    {"role": "system", "content": crate::systemprompt::systemprompt(&ctx.cache.current_user().name, &msg.author.name, data.system_prompt_template.clone())},
                     {"role": "user", "content": msg.content_safe(&ctx.cache)},
                 ]);
 
@@ -74,7 +74,7 @@ impl EventHandler for ClientHandler {
             Ok(())
         }
 
-        if let Err(why) = infnhandle(&ctx, &msg).await  {
+        if let Err(why) = inner(&ctx, &msg).await  {
             let str = format!("Error sending message: {}", why);
             error!("{str}");
 
@@ -99,14 +99,18 @@ async fn main() {
         tracing_subscriber::fmt::init();
     }
 
-    // --------------poise framework setup--------------
+    let llmprovider: Arc<dyn llm_provider::LLMProvider + Send + Sync> = match config.llm_provider {
+        data::LLMProvider::OpenAI => Arc::new(openai::Api::new(config.llm_provider_host, config.keys.llm_provider_key)),
+        data::LLMProvider::Llamacpp => Arc::new(llama_cpp::Api::new(config.llm_provider_host, config.keys.llm_provider_key)), 
+    };
 
+    // --------------poise framework setup--------------
     let framework = poise::Framework::builder()
         .options(poise::FrameworkOptions {
             commands: commands::getcommands(),
             ..Default::default()
         })
-        .setup(|ctx, _ready, _framework| {
+        .setup(|_ctx, _ready, _framework| {
             Box::pin(async move {
                 Ok(crate::commands::Data {})
             })
@@ -123,11 +127,6 @@ async fn main() {
         Client::builder(config.keys.discord, intents)
             .framework(framework)
             .event_handler(ClientHandler).await.expect("Failed while setting up the client");
-    
-    let llmprovider: Arc<dyn llm_provider::LLMProvider + Send + Sync> = match config.llm_provider {
-        data::LLMProvider::OpenAI => Arc::new(openai::Api::new(config.llm_provider_host, config.keys.llm_provider_key)),
-        data::LLMProvider::Llamacpp => Arc::new(llama_cpp::Api::new(config.llm_provider_host, config.keys.llm_provider_key)), 
-    };
 
     let datakey = data::Data { 
         bot_channel: config.bot_channel, 

@@ -5,6 +5,7 @@ use reqwest::StatusCode;
 use tracing::*;
 use core::fmt;
 
+// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
 struct LlamaCPPError {
     statuscode: StatusCode,
     message: String,

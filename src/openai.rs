@@ -17,6 +17,7 @@ impl fmt::Display for OpenAIError {
     }
 }
 
+// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
 pub(crate) enum ApiError {
     RequestFailed(reqwest::Error),
     ParseError(serde_json::Error),

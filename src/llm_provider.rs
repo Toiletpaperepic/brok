@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use serde_json::Value;
 use core::fmt;
 
+// TODO! implement https://doc.rust-lang.org/std/error/trait.Error.html
 #[derive(Debug)]
 pub(crate) enum LLMProviderError {
     ServerAPIError(String),
