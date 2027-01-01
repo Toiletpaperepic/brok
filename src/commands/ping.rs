@@ -1,6 +1,6 @@
 use tracing::*;
 
-#[poise::command(slash_command, prefix_command)]
+#[poise::command(slash_command, install_context = "Guild|User")]
 pub(crate) async fn ping(
     ctx: crate::commands::Context<'_>,
 ) -> Result<(), crate::commands::Error> {

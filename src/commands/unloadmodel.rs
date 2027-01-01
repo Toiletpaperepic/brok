@@ -1,7 +1,7 @@
 use crate::data;
 use tracing::*;
 
-#[poise::command(slash_command, prefix_command)]
+#[poise::command(slash_command)]
 pub(crate) async fn unloadmodel(
     ctx: crate::commands::Context<'_>,
     model: String

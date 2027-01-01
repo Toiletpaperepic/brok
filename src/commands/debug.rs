@@ -2,7 +2,7 @@ use jemalloc_ctl::{stats, epoch};
 use crate::data;
 use tracing::*;
 
-#[poise::command(slash_command, prefix_command)]
+#[poise::command(slash_command, owners_only)]
 pub(crate) async fn debug(
     ctx: crate::commands::Context<'_>,
 ) -> Result<(), crate::commands::Error> {

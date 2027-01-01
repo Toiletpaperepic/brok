@@ -1,4 +1,4 @@
-use tracing::Event;
+use tracing::{Event, Level};
 use tracing_subscriber::{Layer, filter::filter_fn, fmt, layer::SubscriberExt, registry::Registry, util::SubscriberInitExt};
 use std::fmt::Write;
 use serenity::{
@@ -20,7 +20,7 @@ impl WebhookLogger {
 
     pub(crate) fn register(self) {
         let filter = filter_fn(|metadata| {
-            metadata.target().starts_with("brok")
+            if metadata.target().starts_with("brok") { true } else { *metadata.level() <= Level::WARN }
         });
 
         Registry::default()

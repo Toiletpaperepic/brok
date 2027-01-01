@@ -1,13 +1,13 @@
 [package]
 name = "brok"
-version = "1.0.0"
+version = "1.0.1-rc1"
 edition = "2024"
 
 [dependencies]
 async-trait = "0.1.95"
 jemalloc-ctl = "0.5.4"
 jemallocator = "0.5.4"
-jiff = "1.1.1"
+jiff = "1.2.0"
 poise = "0.7.1"
 reqwest = "0.13.6"
 serde = "1.0.230"
