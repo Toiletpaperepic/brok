@@ -31,8 +31,6 @@ async fn autocomplete_model(
         },
     };
 
-    
-
     serenity::builder::CreateAutocompleteResponse::new().set_choices(choices)
 }
 
@@ -64,7 +62,7 @@ pub async fn ask(
 
     let reply = ctx.say("⚙️ Please wait...").await?;
 
-    let response = llmprovider.chat(model.unwrap_or(data.default_model), messages).await?;
+    let response = content_safe(&ctx.cache(), llmprovider.chat(model.unwrap_or(data.default_model), messages).await?, &ContentSafeOptions::default(), &[]);
 
     reply.edit(ctx, CreateReply::new().content(response)).await?;
 
