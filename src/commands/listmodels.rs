@@ -2,7 +2,7 @@ use crate::data;
 use tracing::*;
 
 #[poise::command(slash_command)]
-pub(crate) async fn listmodels(
+pub(super) async fn listmodels(
     ctx: crate::commands::Context<'_>,
 ) -> Result<(), crate::commands::Error> {
     info!("/listmodels ran.");

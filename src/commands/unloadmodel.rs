@@ -1,9 +1,12 @@
+use crate::commands::autocomplete::autocomplete_model;
 use crate::data;
 use tracing::*;
 
 #[poise::command(slash_command)]
 pub(crate) async fn unloadmodel(
     ctx: crate::commands::Context<'_>,
+    #[description = "Choose a model to unload..."]
+    #[autocomplete = "autocomplete_model"]
     model: String
 ) -> Result<(), crate::commands::Error> {
     info!("/unloadmodel ran.");

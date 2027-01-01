@@ -4,7 +4,7 @@ use crate::data;
 use tracing::*;
 
 #[poise::command(slash_command, owners_only)]
-pub(crate) async fn debug(
+pub(super) async fn debug(
     ctx: crate::commands::Context<'_>,
 ) -> Result<(), crate::commands::Error> {
     info!("/debug ran.");
